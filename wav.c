@@ -6,7 +6,7 @@
 
 
 void generate_pcm16_sin(int16_t* data, size_t len, uint32_t sample_rate, uint16_t channels, uint32_t duration, float frequency, float amplitude) {
-    size_t data_len = sample_rate * channels * sizeof(uint16_t) * duration;
+    size_t data_len = sample_rate * channels * sizeof(int16_t) * duration;
     assert((len * 2) == data_len);
     
     static const float PI = acos(-1);
@@ -15,6 +15,33 @@ void generate_pcm16_sin(int16_t* data, size_t len, uint32_t sample_rate, uint16_
     for (size_t i = 0; i < len; i++) {
         sample = scale * sin(2.0 * PI * frequency * i / sample_rate);
         data[i] = sample;
+    }
+}
+ 
+void generate_pcm16_notes(int16_t* data, size_t len, uint32_t sample_rate, uint16_t channels, const float notes[][2], size_t notes_len, float amplitude) {
+    float total_dur = 0;
+    for (size_t i = 0; i < notes_len; i++) {
+        total_dur += notes[i][1];
+    }
+ 
+    int16_t scale = INT16_MAX * amplitude;
+    int note_idx = 0;
+    size_t sample_pos = 0;
+    size_t note_samples = notes[note_idx][1] * sample_rate;
+ 
+    for (size_t i = 0; i < len; i++) {
+        float t = (float)sample_pos / sample_rate;
+        data[i] = scale * sin(2.0 * M_PI * notes[note_idx][0] * t);
+        sample_pos++;
+        if (sample_pos >= note_samples) {
+            note_idx++;
+            if (note_idx < notes_len) {
+                sample_pos = 0;
+                note_samples = notes[note_idx][1] * sample_rate;
+            } else {
+                break;
+            }
+        }
     }
 }
 
@@ -28,7 +55,7 @@ int main(int argc, char** argv) {
     const uint16_t BITS_PER_SAMPLE = DEPTH;
 
     const char* FILEPATH = "sample.wav";
-    FILE* audiofp = fopen(FILEPATH, "w");
+    FILE* audiofp = fopen(FILEPATH, "wb");
     uint32_t fsize = 0;
 
     const uint8_t WAV_RIFF[] = {0x52, 0x49, 0x46, 0x46};
@@ -39,36 +66,38 @@ int main(int argc, char** argv) {
     uint32_t duration = 3;
     float frequency = 440.0;
     float amplitude = 0.5;
+    
+    const size_t NOTES_LEN = 41;
+    const float NOTES[][2] = {
+        {659.25, 0.5}, {493.88, 0.25}, {523.25, 0.25}, {587.33, 0.5},  {523.25, 0.25}, {493.88, 0.25},
+        {440.00, 0.5}, {440.00, 0.25}, {523.25, 0.25}, {659.25, 0.5},  {587.33, 0.25}, {523.25, 0.25},
+        {493.88, 0.5}, {493.88, 0.25}, {523.25, 0.25}, {587.33, 0.5},  {659.25, 0.5},
+        {523.25, 0.5}, {440.00, 0.5},  {440.00, 0.5},  {0, 0.5},
+        {0, 0.25},     {587.33, 0.5},  {698.46, 0.25}, {880.00, 0.5},  {783.99, 0.25}, {698.46, 0.25},
+        {659.25, 0.75},{523.25, 0.25}, {659.25, 0.5},  {587.33, 0.25}, {523.25, 0.25},
+        {493.88, 0.5}, {493.88, 0.25}, {523.25, 0.25}, {587.33, 0.5},  {659.25, 0.5},
+        {523.25, 0.5}, {440.00, 0.5},  {440.00, 0.5},  {0, 0.5},
+    };
+    float total_dur = 0;
+    for (int i = 0; i < NOTES_LEN; i++) {
+        total_dur += NOTES[i][1];
+    }
 
-    size_t data_len = SAMPLES * duration * CHANNELS;
-    uint32_t data_len_bytes = SAMPLES * duration * CHANNELS * sizeof(uint16_t);
-    int16_t* data = (int16_t*) malloc(data_len * sizeof(int16_t));
-    generate_pcm16_sin(data, data_len, SAMPLES, CHANNELS, duration, frequency, amplitude);
-    
-    // RIFF chunk
-    fsize += 4; // File format ID
-    fsize += 4; // Format block ID
-    
-    // Data format chunk
-    fsize += 4; // Block size
-    fsize += 2; // Audio format
-    fsize += 2; // Channels
-    fsize += 4; // Sample rate (frequency)
-    fsize += 4; // Byte per second
-    fsize += 2; // Byte per block
-    fsize += 2; // Bits per sample (bit depth)
-    
-    // Sampled data chunk
-    fsize += 4; // Data block id
-    fsize += 4; // Sampled data size
+    size_t data_len = (size_t)(SAMPLES * total_dur * CHANNELS);
+    uint32_t data_len_bytes = data_len * sizeof(int16_t);
+    int16_t* data = (int16_t*) malloc(data_len_bytes);
+    generate_pcm16_notes(data, data_len, SAMPLES, CHANNELS, NOTES, NOTES_LEN, amplitude);
+   
+    fsize += 36;
     fsize += data_len_bytes;
+
     // RIFF chunk
     fwrite(WAV_RIFF, sizeof(uint8_t), 4, audiofp);
     fwrite(&fsize, sizeof(uint32_t), 1, audiofp);
     fwrite(WAV_WAVE, sizeof(uint8_t), 4, audiofp);
 
     // Data format chunk
-    fwrite(&WAV_FMT_, sizeof(uint8_t), 4, audiofp);
+    fwrite(WAV_FMT_, sizeof(uint8_t), 4, audiofp);
     const uint32_t DATA_FMT_CHUNK_LEN = 16;
     fwrite(&DATA_FMT_CHUNK_LEN, sizeof(uint32_t), 1, audiofp); // Constant block size
     fwrite(&AUDIO_FMT, sizeof(uint16_t), 1, audiofp);
