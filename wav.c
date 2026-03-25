@@ -84,5 +84,6 @@ int main(int argc, char** argv) {
     fwrite(data, sizeof(uint16_t), data_len, audiofp);
 
     fclose(audiofp);
+    free(data);
     return 0;
 }
