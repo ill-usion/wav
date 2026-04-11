@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
     const uint32_t BLOCK_ALIGN = (DEPTH / 8) * CHANNELS;
     const uint16_t BITS_PER_SAMPLE = DEPTH;
 
-    const char* FILEPATH = "sample.wav";
+    const char* FILEPATH = "tetris.wav";
     FILE* audiofp = fopen(FILEPATH, "wb");
     uint32_t fsize = 0;
 
