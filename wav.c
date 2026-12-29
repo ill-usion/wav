@@ -25,13 +25,18 @@ void generate_pcm16_notes(int16_t* data, size_t len, uint32_t sample_rate, uint1
     }
  
     int16_t scale = INT16_MAX * amplitude;
+
     int note_idx = 0;
     size_t sample_pos = 0;
     size_t note_samples = notes[note_idx][1] * sample_rate;
  
     for (size_t i = 0; i < len; i++) {
-        float t = (float)sample_pos / sample_rate;
-        data[i] = scale * sin(2.0 * M_PI * notes[note_idx][0] * t);
+        float t = (float)sample_pos / (float)sample_rate;
+        float f = notes[note_idx][0];
+        float hanning = (0.5f - 0.5f * cos(2.0f * M_PI * ((float)sample_pos / (float)note_samples)));
+
+        data[i] = scale * sin(2.0 * M_PI * f * t) * hanning;
+
         sample_pos++;
         if (sample_pos >= note_samples) {
             note_idx++;
