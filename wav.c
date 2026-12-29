@@ -5,6 +5,26 @@
 #include <assert.h>
 
 
+float hann_window(size_t n, size_t N)
+{
+    return (0.5f - 0.5f * cos(2.0f * M_PI * ((float)n / (float)N)));
+}
+
+float tukey_window(size_t n, size_t N, float alpha)
+{
+    float t = (float)n / (float)(N - 1);
+    float half_a = alpha / 2.0f;
+    if (t >= 0 && t < half_a) {
+        return (0.5f + 0.5f * cos((t - half_a) * ((2.0f * M_PI) / alpha)));
+    }
+    else if (t <= 1.0f && t > (1.0f - half_a)) {
+        return (0.5f + 0.5f * cos((t - 1.0f + half_a) * ((2.0f * M_PI) / alpha)));
+    }
+    else {
+        return 1.0f;
+    }
+}
+
 void generate_pcm16_sin(int16_t* data, size_t len, uint32_t sample_rate, uint16_t channels, uint32_t duration, float frequency, float amplitude) {
     size_t data_len = sample_rate * channels * sizeof(int16_t) * duration;
     assert((len * 2) == data_len);
@@ -33,9 +53,9 @@ void generate_pcm16_notes(int16_t* data, size_t len, uint32_t sample_rate, uint1
     for (size_t i = 0; i < len; i++) {
         float t = (float)sample_pos / (float)sample_rate;
         float f = notes[note_idx][0];
-        float hanning = (0.5f - 0.5f * cos(2.0f * M_PI * ((float)sample_pos / (float)note_samples)));
+        float smoothing = tukey_window(sample_pos, note_samples, 0.25f);
 
-        data[i] = scale * sin(2.0 * M_PI * f * t) * hanning;
+        data[i] = scale * sin(2.0 * M_PI * f * t) * smoothing;
 
         sample_pos++;
         if (sample_pos >= note_samples) {
